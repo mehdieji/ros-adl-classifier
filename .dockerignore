@@ -1,0 +1,52 @@
+# ── Version control ───────────────────────────────────────────────────────────
+.git/
+.gitignore
+
+# ── Data (mounted as a volume at runtime) ────────────────────────────────────
+data/
+
+# ── Dev-only directories ──────────────────────────────────────────────────────
+notebooks/
+tests/
+docs/
+results/
+logs/
+
+# ── Python artefacts ──────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+*.egg
+.eggs/
+dist/
+build/
+
+# ── Virtual environments ──────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+.conda/
+
+# ── Editor / OS noise ─────────────────────────────────────────────────────────
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ── Dev requirements (use requirements-prod.txt in the image) ─────────────────
+# requirements.txt is kept on host for developer use; the image uses
+# requirements-prod.txt only.
+requirements.txt
+
+# ── ROS colcon build artefacts (built inside Docker, not needed in context) ───
+ros_ws/build/
+ros_ws/install/
+ros_ws/log/
+
+# ── healthcare_msgs (git-cloned subpackage) ────────────────────────────────────
+# Exclude the git history — only source files are needed for the colcon build.
+healthcare_msgs/.git/

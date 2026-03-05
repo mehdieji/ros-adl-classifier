@@ -1,0 +1,38 @@
+# Production dependencies for ros-adl-classifier
+# Stripped of Jupyter, GPU (nvidia-nccl-cu12), audio (librosa/numba),
+# and all notebook-only packages. CPU-only execution.
+#
+# Generated from requirements.txt — only packages directly imported
+# by scripts/ and their pinned transitive deps for reproducibility.
+
+# ── Core data science ─────────────────────────────────────────────────────────
+numpy==2.2.6
+pandas==2.3.0
+scipy==1.15.3
+scikit-learn==1.7.0
+
+# ── Feature extraction ────────────────────────────────────────────────────────
+tsfresh==0.21.0
+statsmodels==0.14.4        # direct tsfresh dependency
+patsy==1.0.1               # statsmodels dependency
+
+# ── Model inference ───────────────────────────────────────────────────────────
+xgboost==3.0.2             # CPU wheels work out of the box; no CUDA needed
+joblib==1.5.1
+
+# ── Visualization (scripts/generate_adl_event_plots.py) ──────────────────────
+matplotlib==3.10.3
+
+# ── Utilities ─────────────────────────────────────────────────────────────────
+PyYAML==6.0.2
+tqdm==4.67.1
+
+# ── Datetime / timezone (pandas + tsfresh deps) ───────────────────────────────
+python-dateutil==2.9.0.post0
+pytz==2025.2
+tzdata==2025.2
+
+# ── General compatibility ─────────────────────────────────────────────────────
+packaging==25.0
+typing_extensions==4.14.0
+six==1.17.0

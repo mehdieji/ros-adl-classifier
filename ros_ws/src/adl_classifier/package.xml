@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd"
+            schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>adl_classifier</name>
+  <version>0.1.0</version>
+  <description>
+    ROS2 node that classifies Activities of Daily Living from multi-modal
+    wearable sensor streams (M5StickC IMUs, Polar chest, Sensomative pressure
+    mat) using a sliding-window tsfresh + XGBoost pipeline.
+  </description>
+  <maintainer email="scai@example.com">SCAI Lab</maintainer>
+  <license>MIT</license>
+
+  <!--
+    Runtime ROS dependencies.
+    ML dependencies (xgboost, tsfresh, pandas, ...) are pip-installed into
+    the system Python by the Dockerfile — they do not need to be listed here.
+  -->
+  <!--
+    healthcare_msgs must be built before this package so that colcon resolves
+    the order correctly.  Using <depend> (not just exec_depend) ensures colcon
+    treats it as a build-time ordering constraint as well.
+  -->
+  <depend>healthcare_msgs</depend>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

@@ -1,0 +1,59 @@
+# docker-compose.yml — ros-adl-classifier
+
+services:
+
+  x-base: &base
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: ros-adl-classifier:latest
+    # data/, results/, logs/ are bind-mounted — the image itself carries no data.
+    volumes:
+      - ./data:/app/data
+      - ./results:/app/results
+      - ./logs:/app/logs
+    deploy:
+      resources:
+        limits:
+          cpus: "0"     # 0 = no limit; set e.g. "8" to cap at 8 cores
+          memory: 16G   # tsfresh is memory-intensive; adjust to your machine
+
+  # ── Service 1: Batch feature extraction ──────────────────────────────────────
+
+  feature-extraction:
+    <<: *base
+    container_name: adl-feature-extraction
+    command: python3 scripts/run_feature_extraction.py
+
+  # ── Service 2: Real-time inference demo (no ROS, standalone) ─────────────────
+
+  realtime-clf:
+    <<: *base
+    container_name: adl-realtime-clf
+    command: python3 scripts/realtime_clf.py
+
+  # ── Service 3: Generate ADL event plots ──────────────────────────────────────
+
+  plot:
+    <<: *base
+    container_name: adl-plot
+    command: python3 scripts/generate_adl_event_plots.py
+
+  # ── Service 4: Live ROS2 ADL classifier node ──────────────────────────────────
+
+  adl-node:
+    <<: *base
+    container_name: adl-classifier-node
+    network_mode: host         
+    volumes:
+      - ./data:/app/data
+      - ./results:/app/results
+      - ./logs:/app/logs
+      - ./config:/app/config   
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+    command: ros2 run adl_classifier adl_classifier_node
+    restart: unless-stopped
