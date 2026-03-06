@@ -1,59 +1,85 @@
 # docker-compose.yml — ros-adl-classifier
+# Single source of truth for all container configuration.
+# Use run_docker.sh (which calls docker compose) rather than docker run directly.
+
+# ── Shared base configuration ─────────────────────────────────────────────────
+
+x-base: &base
+  build:
+    context: .
+    dockerfile: Dockerfile
+    args:
+      UID: ${UID:-1000}
+      GID: ${GID:-1000}
+  image: ros-adl-classifier:latest
+  volumes:
+    - ./data:/app/data
+    - ./results:/app/results
+    - ./logs:/app/logs
+  deploy:
+    resources:
+      limits:
+        cpus: "0"     # 0 = no limit; set e.g. "8" to cap at 8 cores
+        memory: 16G   # tsfresh is memory-intensive; adjust to your machine
+
+# ROS services additionally need host networking and the config mount
+x-ros: &ros
+  <<: *base
+  network_mode: host
+  volumes:
+    - ./data:/app/data
+    - ./results:/app/results
+    - ./logs:/app/logs
+    - ./config:/app/config
+  environment:
+    ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+
+# ── Services ──────────────────────────────────────────────────────────────────
 
 services:
 
-  x-base: &base
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        UID: ${UID:-1000}
-        GID: ${GID:-1000}
-    image: ros-adl-classifier:latest
-    # data/, results/, logs/ are bind-mounted — the image itself carries no data.
-    volumes:
-      - ./data:/app/data
-      - ./results:/app/results
-      - ./logs:/app/logs
-    deploy:
-      resources:
-        limits:
-          cpus: "0"     # 0 = no limit; set e.g. "8" to cap at 8 cores
-          memory: 16G   # tsfresh is memory-intensive; adjust to your machine
-
-  # ── Service 1: Batch feature extraction ──────────────────────────────────────
-
+  # 1) Batch feature extraction
   feature-extraction:
     <<: *base
     container_name: adl-feature-extraction
     command: python3 scripts/run_feature_extraction.py
 
-  # ── Service 2: Real-time inference demo (no ROS, standalone) ─────────────────
-
+  # 2) Realtime classifier demo (no ROS, synthetic data)
   realtime-clf:
     <<: *base
     container_name: adl-realtime-clf
     command: python3 scripts/realtime_clf.py
 
-  # ── Service 3: Generate ADL event plots ──────────────────────────────────────
-
+  # 3) Generate ADL event plots
   plot:
     <<: *base
     container_name: adl-plot
     command: python3 scripts/generate_adl_event_plots.py
 
-  # ── Service 4: Live ROS2 ADL classifier node ──────────────────────────────────
-
+  # 4) Live ROS2 ADL classifier node
   adl-node:
-    <<: *base
+    <<: *ros
     container_name: adl-classifier-node
-    network_mode: host         
-    volumes:
-      - ./data:/app/data
-      - ./results:/app/results
-      - ./logs:/app/logs
-      - ./config:/app/config   
-    environment:
-      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
     command: ros2 run adl_classifier adl_classifier_node
-    restart: unless-stopped
+
+  # 5) Interactive shell (ROS2 environment pre-sourced by entrypoint)
+  shell:
+    <<: *ros
+    container_name: adl-shell
+    stdin_open: true
+    tty: true
+    command: bash
+
+  # 6) Synthetic sensor publisher
+  #    adl_mode is passed as a command override in run_docker.sh
+  synthetic-sensor:
+    <<: *ros
+    container_name: adl-synthetic-sensor
+    command: ros2 run adl_classifier synthetic_sensor_node
+
+  # 7) Integrated test: classifier + synthetic publisher in one container
+  #    adl_mode is passed as a launch arg override in run_docker.sh
+  test-launch:
+    <<: *ros
+    container_name: adl-test-launch
+    command: ros2 launch adl_classifier test_with_synthetic.launch.py

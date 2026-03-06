@@ -69,6 +69,10 @@ COPY --from=builder /build/ros_ws/install ./ros_ws/install
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
+# Source ROS automatically in every interactive bash shell (docker exec included)
+RUN echo "source /opt/ros/humble/setup.bash" >> /etc/bash.bashrc \
+    && echo "[ -f /app/ros_ws/install/setup.bash ] && source /app/ros_ws/install/setup.bash" >> /etc/bash.bashrc
+
 # ── Runtime directory skeleton ────────────────────────────────────────────────
 RUN mkdir -p \
         data/raw \
