@@ -10,15 +10,19 @@ echo "======================================"
 echo " ROS ADL Classifier Docker Runner"
 echo "======================================"
 
-# Ensure host-side mount directories exist before Docker tries to bind them
+# Ensure host-side mount directories exist and are accessible by the container user
 mkdir -p data/raw data/features data/models results logs
+chmod a+w results logs
+chmod -R a+rX data/models
 
 # Build the image if it doesn't exist locally
 if [[ "$(docker images -q $IMAGE_NAME 2>/dev/null)" == "" ]]; then
     echo "Docker image not found — building..."
+    _uid=$(id -u)
+    _gid=$(id -g)
     docker build \
-        --build-arg UID="$(id -u)" \
-        --build-arg GID="$(id -g)" \
+        --build-arg UID="$_uid" \
+        --build-arg GID="$_gid" \
         -t "$IMAGE_NAME" .
 else
     echo "Docker image already exists. Skipping build."
@@ -32,9 +36,11 @@ echo "  2) Realtime classifier demo      (scripts/realtime_clf.py, no ROS)"
 echo "  3) Generate ADL event plots      (scripts/generate_adl_event_plots.py)"
 echo "  4) ROS2 ADL classifier node      (ros2 run adl_classifier adl_classifier_node)"
 echo "  5) Interactive shell"
+echo "  6) Synthetic sensor publisher    (ros2 run adl_classifier synthetic_sensor_node)"
+echo "  7) Test: classifier + synthetic  (ros2 launch adl_classifier test_with_synthetic.launch.py)"
 echo ""
 
-read -rp "Enter option [1-5]: " option
+read -rp "Enter option [1-7]: " option
 
 # Common volume mounts shared by most tasks
 BASE_VOLS=(
@@ -96,6 +102,32 @@ case $option in
         -e "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}" \
         "$IMAGE_NAME" \
         bash
+    ;;
+6)
+    echo "Running synthetic sensor publisher (publishes to all 5 sensor topics)..."
+    echo "  adl_mode options: resting | self_propulsion | arm_raises | eating | pressure_relief"
+    read -rp "  adl_mode [resting]: " adl_mode
+    adl_mode="${adl_mode:-resting}"
+    docker run --rm \
+        --network host \
+        "${BASE_VOLS[@]}" \
+        -e "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}" \
+        "$IMAGE_NAME" \
+        ros2 run adl_classifier synthetic_sensor_node \
+            --ros-args -p adl_mode:="$adl_mode"
+    ;;
+7)
+    echo "Launching classifier + synthetic sensor publisher in a single container..."
+    echo "  adl_mode options: resting | self_propulsion | arm_raises | eating | pressure_relief"
+    read -rp "  adl_mode [resting]: " adl_mode
+    adl_mode="${adl_mode:-resting}"
+    docker run --rm \
+        --network host \
+        "${BASE_VOLS[@]}" \
+        -v "$(pwd)/config:/app/config" \
+        -e "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}" \
+        "$IMAGE_NAME" \
+        ros2 launch adl_classifier test_with_synthetic.launch.py adl_mode:="$adl_mode"
     ;;
 *)
     echo "Invalid option."
